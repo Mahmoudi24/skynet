@@ -397,7 +397,7 @@ async function mkAcc(id){
  let r;try{r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+FBK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:id+ACCDOM,password:'smarters',returnSecureToken:true})})}catch(e){throw new Error('Pas de connexion internet')}
  const j=await r.json().catch(()=>({})),m=(j.error&&j.error.message)||'';
  if(r.ok)return'ok';if(m.startsWith('EMAIL_EXISTS'))return'exists';
- if(m.startsWith('OPERATION_NOT_ALLOWED'))throw new Error('Active la création de comptes : Firebase → Authentication → Paramètres → Actions de l’utilisateur → « Autoriser la création de comptes ».');
+ if(m.startsWith('OPERATION_NOT_ALLOWED')||m.startsWith('ADMIN_ONLY_OPERATION'))throw new Error('Active la création de comptes : Firebase → Authentication → Paramètres → Actions de l’utilisateur → « Autoriser la création de comptes ».');
  if(m.startsWith('TOO_MANY'))throw new Error('Trop de créations d’un coup : réessaie dans une heure.');
  throw new Error('Erreur : '+m)}
 const accSet=()=>new Set(JSON.parse(ls(K+'_acc')||'[]')),accSave=a=>ls(K+'_acc',JSON.stringify([...a]));
