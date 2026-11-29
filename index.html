@@ -43,6 +43,7 @@ nav button.on{color:var(--ac);font-weight:600;box-shadow:inset 0 2px var(--ac)}
 #qr{display:flex;justify-content:center;margin:10px 0}
 .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.qc{border:1px dashed var(--bd);border-radius:8px;padding:8px;text-align:center;font-size:13px;background:#fff;color:#111}
 .qc .q{display:flex;justify-content:center}
+.bub{max-width:85%;padding:8px 10px;border-radius:12px;margin:4px 0;white-space:pre-wrap;font-size:15px}.bub.p{background:var(--ac2);margin-left:auto}.bub.e{background:var(--bg);border:1px solid var(--bd)}
 @media print{nav,.noprint{display:none!important}body{background:#fff}}
 #pv{display:none;position:fixed;inset:0;z-index:20;background:#d9d9d4;overflow:auto;padding:10px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
 #pv.on{display:block}.pvt{display:flex;gap:8px;margin:0 auto 10px;max-width:210mm}.pvt button{flex:1}
@@ -98,7 +99,7 @@ function getAnneeScolaire(date = new Date()) {
 const ELEVE_URL='https://mahmoudi24.github.io/eleves/';
 const FBK='AIzaSyAmoABiUlkb2dOk0ulYprfQHycnxWvNrGk',FBP='eleves-52e55';
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
-let fb=null,atm=null,ptm=null,pto=null;
+let fb=null,atm=null,ptm=null,pto=null,ALR=new Set();
 const K='gestion_v2',SEC=['info','sciences','math','technique'],MAT=['informatique','programmation','sti'],NIV=['2ème','3ème','4ème'];
 let D={groups:[],students:[],sessions:[],pays:[]},tab='s',sid='',stu='',fg='',fq='',eg='',pq='',pf='',pt='',scanner=null,draft=null;
 try{const s=localStorage.getItem(K);if(s)D=Object.assign(D,JSON.parse(s))}catch(e){}
@@ -140,7 +141,7 @@ function vE(){
 }
 function listE(){
  const q=norm(fq),L=D.students.filter(s=>(!fg||s.g===fg)&&(!q||norm([s.n,s.p,s.ly,s.t,s.tp].join(' ')).includes(q)));
- $('el').innerHTML=`<div class="mu">${L.length} élève(s)</div>`+L.map(s=>{const u=unp(s);return `<div class="card it" ${gs(s.g)} onclick="stu='${s.id}';render()"><div><b>${esc(full(s))}</b><div class="mu">${esc(s.niv)} ${esc(s.sec)} · ${esc(gn(s.g))}</div></div><span class="bd${u>0?' w':''}">${lab(u)}</span></div>`}).join('')||'<p class="mu">Aucun élève.</p>';
+ $('el').innerHTML=(MODLOG.length?`<div class="banner" onclick="MODLOG=[];listE()">✏ Informations mises à jour par : ${esc(MODLOG.join(', '))} (touche pour masquer)</div>`:'')+`<div class="mu">${L.length} élève(s)</div>`+L.map(s=>{const u=unp(s);return `<div class="card it" ${gs(s.g)} onclick="stu='${s.id}';render()"><div><b>${esc(full(s))}${ALR.has(s.id)?' 💬':''}</b><div class="mu">${esc(s.niv)} ${esc(s.sec)} · ${esc(gn(s.g))}</div></div><span class="bd${u>0?' w':''}">${lab(u)}</span></div>`}).join('')||'<p class="mu">Aucun élève.</p>';
 }
 function bulkSd(){const L=D.students.filter(s=>!fg||s.g===fg);if(!L.length)return;const v=prompt('Nombre de séances de départ pour ces '+L.length+' élèves :','0');if(v===null)return;const n=parseInt(v)||0;L.forEach(s=>s.sd=n);save();vE()}
 function closePv(){$('pv').classList.remove('on');document.body.style.overflow=''}
@@ -172,14 +173,14 @@ function vSheet(){
   h+=`<div class="card"><b>Paiements</b><div class="row"><input id="pd" type="date" value="${today()}"><input id="pa" type="number" placeholder="Montant"><input id="pn" type="number" value="4" placeholder="Nb séances"></div><button class="p" onclick="addPay()">Ajouter le paiement</button>`+
   D.pays.filter(p=>p.s===s.id).sort((a,b)=>b.d.localeCompare(a.d)).map(p=>`<div class="it"><span>${p.d} · <b>${p.a}</b> <span class="mu">(${p.n} séances)</span></span><button class="d" onclick="delPay('${p.id}')">✕</button></div>`).join('')+`</div>`;
   h+=`<div class="card"><b>Séances suivies</b>`+(D.sessions.filter(x=>x.att.includes(s.id)).sort((a,b)=>b.d.localeCompare(a.d)).map(x=>`<div class="it"><span>${x.d} · ${esc(x.m)}</span><span class="mu">${esc(gn(x.g))}</span></div>`).join('')||'<div class="mu">Aucune.</div>')+`</div>
-  <div class="row"><button onclick="showQ('${s.id}')">QR code</button><button class="d" onclick="delS('${s.id}')">Supprimer l’élève</button></div>`}
- $('v').innerHTML=h;
+  <div class="row"><button onclick="showQ('${s.id}')">QR code</button><button onclick="recAcc('${s.id}')">🔑 Recréer le compte</button><button class="d" onclick="delS('${s.id}')">Supprimer l’élève</button></div>`}
+ $('v').innerHTML=h;if(!nw&&fbOn()&&ls(K+'_pub')==='1')msgInit(s);
 }
 function saveS(){
  const nw=stu==='new',s=nw?draft:S(stu),g=i=>$(i).value.trim();
  if(!g('f_n')&&!g('f_p'))return alert('Saisis au moins un nom ou un prénom.');
  Object.assign(s,{n:g('f_n'),p:g('f_p'),t:g('f_t'),tp:g('f_tp'),niv:$('f_niv').value,sec:$('f_sec').value,ly:g('f_ly'),sd:parseInt(g('f_sd'))||0,g:$('f_g').value,m:[...document.querySelectorAll('.ck input:checked')].map(c=>c.value)});
- if(nw){D.students.push(s);draft=null}
+ if(nw){D.students.push(s);draft=null;if(fbOn())mkAcc(s.id).then(()=>{const a=accSet();a.add(s.id);accSave(a)}).catch(()=>{})}
  save();stu='';render();
 }
 function delS(id){if(!confirm('Supprimer cet élève et ses paiements ?'))return;D.students=D.students.filter(s=>s.id!==id);D.pays=D.pays.filter(p=>p.s!==id);D.sessions.forEach(x=>x.att=x.att.filter(a=>a!==id));save();stu='';render()}
@@ -310,7 +311,7 @@ function toFS(v){
 const hs=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return t.length+':'+h};
 function portailDoc(s){
  const g=G(s.g),am=ls(K+'_amt')!=='0';
- return{n:s.n||'',p:s.p||'',niv:s.niv||'',sec:s.sec||'',m:s.m||[],g:s.g||'',gn:g?g.name:'',gh:g?(g.h||''):'',
+ return{n:s.n||'',p:s.p||'',niv:s.niv||'',sec:s.sec||'',t:s.t||'',tp:s.tp||'',ly:s.ly||'',m:s.m||[],g:s.g||'',gn:g?g.name:'',gh:g?(g.h||''):'',
   nbs:att(s),nbp:paid(s),solde:unp(s),sd:s.sd||0,
   pres:D.sessions.filter(x=>x.att.includes(s.id)).sort((a,b)=>b.d.localeCompare(a.d)).map(x=>({d:x.d,m:x.m})),
   pay:D.pays.filter(p=>p.s===s.id).sort((a,b)=>b.d.localeCompare(a.d)).map(p=>am?{d:p.d,n:p.n,a:p.a}:{d:p.d,n:p.n})}}
@@ -333,7 +334,7 @@ function fbPubCard(){
  <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" style="width:auto"${ls(K+'_amt')==='0'?'':' checked'} onchange="togAmt(this.checked)"> Montrer les montants payés aux élèves</label>
  <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" style="width:auto"${ls(K+'_open')==='0'?'':' checked'} onchange="ls(K+'_open',this.checked?'1':'0')"> Ouvrir la participation à chaque nouvelle séance</label>
  <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" style="width:auto"${ls(K+'_code')==='0'?'':' checked'} onchange="ls(K+'_code',this.checked?'1':'0')"> Exiger un code de présence (à écrire au tableau)</label>
- <button class="p" onclick="pubNow()">📤 Publier maintenant</button><div class="mu">${pt?'Dernière publication : '+new Date(pt).toLocaleString('fr-FR'):'Pas encore publié.'}</div><div id="pbm"></div></div>`}
+ <button class="p" onclick="pubNow()">📤 Publier maintenant</button><div class="mu">${pt?'Dernière publication : '+new Date(pt).toLocaleString('fr-FR'):'Pas encore publié.'}</div><div id="pbm"></div>${accBlock()}</div>`}
 function annCard(){
  if(!fbOn())return `<div class="card"><b>📢 Annonces aux élèves</b><div class="mu">Connecte-toi dans l’onglet Export pour publier des annonces.</div></div>`;
  return `<div class="card"><b>📢 Nouvelle annonce</b><select id="ac"><option value="all">Tous les groupes</option>${gopts('')}</select>
@@ -373,6 +374,49 @@ async function openSess(){const x=SE(sid);smsg('Ouverture…');try{await fbOpenS
 async function closeSess(){const x=SE(sid);if(!confirm('Fermer la participation ? Les élèves ne pourront plus participer.'))return;try{await fbCloseSess(x);vSess()}catch(e){smsg(e.message,1)}}
 async function pullNow(){smsg('Récupération…');await pullQuiet(1)}
 async function pullQuiet(v){const x=SE(sid);if(!x||!x.pub||!fbOn())return;try{const n=await fbPull(x);if(n||v){list();fillMs();if(v)smsg(n?'✓ '+n+' participation(s) ajoutée(s)':'Aucune nouvelle participation')}}catch(e){if(v)smsg(e.message,1)}}
+/* ---- messagerie ---- */
+const bubs=(L,me)=>L.map(d=>{const f=d.fields||{},de=(f.de||{}).stringValue,tx=(f.texte||{}).stringValue||'',cr=f.cree?new Date(f.cree.timestampValue).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';return `<div class="bub ${de===me?'p':'e'}">${esc(tx)}<div class="mu" style="font-size:11px">${cr}</div></div>`}).join('')||'<div class="mu">Aucun message.</div>';
+async function pollAlr(){if(!fbOn()||ls(K+'_pub')!=='1')return;try{const t=await fbTok(),r=await fbReq('GET',DBU()+'/alertes?pageSize=100',t);ALR=new Set((r.documents||[]).map(d=>d.name.split('/').pop()));updAlr()}catch(e){}}
+function updAlr(){const b=document.querySelector('nav button[data-t="e"]');if(b)b.textContent='Élèves'+(ALR.size?' 💬'+ALR.size:'');if(tab==='e'&&!stu&&$('el'))listE()}
+function mmsg(m,e){const z=$('mm');if(z)z.innerHTML=`<div class="banner${e?' e':''}">${esc(m)}</div>`}
+function msgInit(s){
+ const c=document.querySelector('#v .card');if(!c)return;
+ c.insertAdjacentHTML('afterend',`<div class="card"><b>💬 Messages avec ${esc(s.p||s.n)}</b><div id="mt" style="max-height:260px;overflow:auto;margin:8px 0"><div class="mu">Chargement…</div></div><textarea id="mx" maxlength="500" style="min-height:70px" placeholder="Écris un message à cet élève…"></textarea><button class="p" onclick="sendMsg()">Envoyer</button><div id="mm"></div></div>`);
+ loadThread(s.id)}
+async function loadThread(id){
+ const b=$('mt');if(!b)return;
+ try{const t=await fbTok(),r=await fbReq('GET',DBU()+'/messages/'+id+'/fil?pageSize=100&orderBy=cree',t);b.innerHTML=bubs(r.documents||[],'prof');b.scrollTop=b.scrollHeight;
+ if(ALR.has(id)){await fbReq('DELETE',DBU()+'/alertes/'+id,t);ALR.delete(id);updAlr()}}catch(e){b.innerHTML=`<div class="banner e">${esc(e.message)}</div>`}}
+async function sendMsg(){
+ const tx=($('mx').value||'').trim();if(!tx)return;if(tx.length>500)return mmsg('500 caractères maximum',1);
+ const id=stu,now=new Date().toISOString();
+ try{const t=await fbTok();await fbReq('POST',DBU()+':commit',t,{writes:[{update:{name:dbp()+'/messages/'+id+'/fil/'+uid(),fields:{de:{stringValue:'prof'},texte:{stringValue:tx},cree:{timestampValue:now}}}},{update:{name:dbp()+'/boite/'+id,fields:{t:{timestampValue:now}}}}]});$('mx').value='';mmsg('✓ Message envoyé');loadThread(id)}catch(e){mmsg(e.message,1)}}
+/* ---- comptes élèves & modifications ---- */
+const ACCDOM='@eleves.smarters.app';let MODLOG=[];
+async function mkAcc(id){
+ let r;try{r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+FBK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:id+ACCDOM,password:'smarters',returnSecureToken:true})})}catch(e){throw new Error('Pas de connexion internet')}
+ const j=await r.json().catch(()=>({})),m=(j.error&&j.error.message)||'';
+ if(r.ok)return'ok';if(m.startsWith('EMAIL_EXISTS'))return'exists';
+ if(m.startsWith('OPERATION_NOT_ALLOWED'))throw new Error('Active la création de comptes : Firebase → Authentication → Paramètres → Actions de l’utilisateur → « Autoriser la création de comptes ».');
+ if(m.startsWith('TOO_MANY'))throw new Error('Trop de créations d’un coup : réessaie dans une heure.');
+ throw new Error('Erreur : '+m)}
+const accSet=()=>new Set(JSON.parse(ls(K+'_acc')||'[]')),accSave=a=>ls(K+'_acc',JSON.stringify([...a]));
+async function accAll(){
+ const done=accSet(),todo=D.students.filter(s=>!done.has(s.id)),m=$('acm');
+ if(!todo.length){m.innerHTML='<div class="banner">✓ Tous les comptes existent déjà</div>';return}
+ let n=0;
+ try{for(const s of todo){if(await mkAcc(s.id)==='ok')n++;done.add(s.id);accSave(done);m.innerHTML=`<div class="banner">Création… ${done.size}/${D.students.length}</div>`;await new Promise(r=>setTimeout(r,350))}
+ m.innerHTML=`<div class="banner">✓ ${n} compte(s) créé(s). Mot de passe par défaut : smarters</div>`}
+ catch(e){accSave(done);m.innerHTML=`<div class="banner e">${esc(e.message)} (${done.size}/${D.students.length} comptes traités)</div>`}}
+async function recAcc(id){try{const r=await mkAcc(id);alert(r==='ok'?'Compte créé. Mot de passe : smarters':'Ce compte existe déjà. Pour réinitialiser son mot de passe : supprime-le dans Firebase → Authentication → Utilisateurs, puis retouche ce bouton.')}catch(e){alert(e.message)}}
+const accBlock=()=>`<hr style="border:0;border-top:1px solid var(--bd);margin:12px 0"><b>🔐 Comptes élèves</b><div class="mu">Chaque élève se connecte avec le code de sa carte et un mot de passe (par défaut : <b>smarters</b>, à changer à la première connexion). ${accSet().size}/${D.students.length} comptes créés.</div><button class="p" onclick="accAll()">Créer les comptes manquants</button><div id="acm"></div>`;
+async function pollMod(){
+ if(!fbOn()||ls(K+'_pub')!=='1')return;
+ try{const t=await fbTok(),r=await fbReq('GET',DBU()+'/modifs?pageSize=100',t);let ch=0;
+ for(const d of (r.documents||[])){const id=d.name.split('/').pop(),s=S(id),f=d.fields||{},v=k=>(f[k]||{}).stringValue;
+  if(s&&(v('n')||v('p'))){let c=0;for(const k of ['n','p','t','tp','ly']){const x=v(k);if(x!==undefined&&x!==(s[k]||'')){s[k]=x;c=1}}if(c){ch++;MODLOG.push(full(s))}}
+  await fbReq('DELETE','https://firestore.googleapis.com/v1/'+d.name,t)}
+ if(ch){save();if(tab==='e'&&!stu&&$('el'))listE()}}catch(e){}}
 /*PUB-END*/
 function vX(){
  $('v').innerHTML=fbCard()+fbPubCard()+`<div class="card"><p><button class="p" onclick="out(genSQL(),'gestion.sql','text/plain');dl()">💾 Sauvegarder maintenant (fichier SQL)</button></p><div class="mu">${lastBk()?'Dernière sauvegarde : '+new Date(lastBk()).toLocaleString('fr-FR'):'Aucune sauvegarde pour le moment.'}</div><div class="row"><button onclick="out(genSQL(),'gestion.sql','text/plain')">SQL</button><button onclick="out(genCSV(),'eleves.csv','text/csv')">CSV élèves</button><button onclick="out(genPay(),'paiements.csv','text/csv')">CSV paiements</button><button onclick="out(JSON.stringify(D),'sauvegarde.json','application/json')">JSON</button></div>
@@ -398,6 +442,7 @@ function fromSQL(t){
   else if(m[1]==='paiements')R.pays.push({id:v[0],s:v[1],d:v[2],a:v[3],n:v[4]})});
  if(!n)throw 0;return R}
 function imp(){try{const t=$('im').value.trim();const j=t[0]==='{'?JSON.parse(t):fromSQL(t);if(!j.groups||!j.students)throw 0;if(!confirm('Remplacer toutes les données actuelles ?'))return;D=Object.assign({groups:[],students:[],sessions:[],pays:[]},j);save();alert('Données restaurées');tab='s';render()}catch(e){alert('Fichier non reconnu (SQL ou JSON de cette application)')}}
+setInterval(()=>{pollAlr();pollMod()},60000);setTimeout(()=>{pollAlr();pollMod()},4000);
 render();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}
 </script></body></html>
