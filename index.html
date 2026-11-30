@@ -101,7 +101,7 @@ const FBK='AIzaSyAmoABiUlkb2dOk0ulYprfQHycnxWvNrGk',FBP='eleves-52e55';
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 let fb=null,atm=null,ptm=null,pto=null,ALR=new Set();
 const K='gestion_v2',SEC=['info','sciences','math','technique'],MAT=['informatique','programmation','sti'],NIV=['2ème','3ème','4ème'];
-let D={groups:[],students:[],sessions:[],pays:[]},tab='s',sid='',stu='',fg='',fq='',eg='',pq='',pf='',pt='',scanner=null,draft=null;
+let D={groups:[],students:[],sessions:[],pays:[]},tab='s',sid='',stu='',fg='',fq='',eg='',pq='',pf='',pt='',pvw=0,ug='',uh=0,scanner=null,draft=null;
 try{const s=localStorage.getItem(K);if(s)D=Object.assign(D,JSON.parse(s))}catch(e){}
 const $=i=>document.getElementById(i),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -128,11 +128,11 @@ function render(){
 }
 /* ---------- Groupes ---------- */
 function vG(){
- $('v').innerHTML=annCard()+`<div class="card"><input id="gn" placeholder="Nom du groupe (ex. 3ème info – A)"><input id="gh" placeholder="Jour et horaire (ex. Samedi 10h)"><label class="mu">Couleur du groupe</label><input id="gc" type="color" value="${PAL[D.groups.length%PAL.length]}"><button class="p" onclick="addG()">Ajouter le groupe</button></div>`+
- (D.groups.map(g=>eg===g.id?`<div class="card" ${gs(g.id)}><input id="en" value="${esc(g.name)}"><input id="eh" value="${esc(g.h||'')}" placeholder="Jour et horaire"><label class="mu">Couleur</label><input id="ec" type="color" value="${g.c||PAL[0]}"><div class="row"><button class="p" onclick="saveG('${g.id}')">Enregistrer</button><button onclick="eg='';vG()">Annuler</button></div></div>`:`<div class="card it" ${gs(g.id)}><div><b>${esc(g.name)}</b><div class="mu">${esc(g.h||'')} · ${D.students.filter(s=>s.g===g.id).length} élèves</div></div><span class="row"><button onclick="eg='${g.id}';vG()">✎</button><button class="d" onclick="delG('${g.id}')">✕</button></span></div>`).join('')||'<p class="mu">Aucun groupe.</p>');annList();
+ $('v').innerHTML=annCard()+`<div class="card"><input id="gn" placeholder="Nom du groupe (ex. 3ème info – A)"><input id="gh" placeholder="Jour et horaire (ex. Samedi 10h)"><input id="gt" type="number" inputmode="decimal" placeholder="Tarif par séance (DT), facultatif"><label class="mu">Couleur du groupe</label><input id="gc" type="color" value="${PAL[D.groups.length%PAL.length]}"><button class="p" onclick="addG()">Ajouter le groupe</button></div>`+
+ (D.groups.map(g=>eg===g.id?`<div class="card" ${gs(g.id)}><input id="en" value="${esc(g.name)}"><input id="eh" value="${esc(g.h||'')}" placeholder="Jour et horaire"><label class="mu">Tarif par séance (DT)</label><input id="egt" type="number" inputmode="decimal" value="${g.tarif||''}"><label class="mu">Couleur</label><input id="ec" type="color" value="${g.c||PAL[0]}"><div class="row"><button class="p" onclick="saveG('${g.id}')">Enregistrer</button><button onclick="eg='';vG()">Annuler</button></div></div>`:`<div class="card it" ${gs(g.id)}><div><b>${esc(g.name)}</b><div class="mu">${esc(g.h||'')}${g.tarif?' · '+g.tarif+' '+DEV+'/séance':''} · ${D.students.filter(s=>s.g===g.id).length} élèves</div></div><span class="row"><button onclick="eg='${g.id}';vG()">✎</button><button class="d" onclick="delG('${g.id}')">✕</button></span></div>`).join('')||'<p class="mu">Aucun groupe.</p>');annList();
 }
-function addG(){const n=$('gn').value.trim();if(!n)return;D.groups.push({id:uid(),name:n,h:$('gh').value.trim(),c:$('gc').value});save();render()}
-function saveG(id){const g=G(id),n=$('en').value.trim();if(!n)return;g.name=n;g.h=$('eh').value.trim();g.c=$('ec').value;eg='';save();vG()}
+function addG(){const n=$('gn').value.trim();if(!n)return;D.groups.push({id:uid(),name:n,h:$('gh').value.trim(),c:$('gc').value,tarif:+$('gt').value||0});save();render()}
+function saveG(id){const g=G(id),n=$('en').value.trim();if(!n)return;g.name=n;g.h=$('eh').value.trim();g.c=$('ec').value;g.tarif=+$('egt').value||0;eg='';save();vG()}
 function delG(id){if(!confirm('Supprimer ce groupe ? Ses élèves resteront sans groupe.'))return;D.students.forEach(s=>{if(s.g===id)s.g=''});D.groups=D.groups.filter(g=>g.id!==id);save();render()}
 /* ---------- Élèves ---------- */
 function vE(){
@@ -164,7 +164,7 @@ function vSheet(){
  const nw=stu==='new';if(nw&&!draft)draft={id:uid(),n:'',p:'',t:'',tp:'',niv:NIV[0],sec:SEC[0],ly:'',sd:0,g:D.groups[0]?D.groups[0].id:'',m:[]};
  const s=nw?draft:S(stu);if(!s){stu='';return render()}
  let h=`<button onclick="stu='';draft=null;render()">← Retour</button>`;
- if(!nw){const u=unp(s);h+=`<div class="card"><div class="big" style="color:var(--${u>0?'or':'ac'})">${u<0?'Avance de '+(-u)+' séance'+(u<-1?'s':''):u+' séance'+(u>1?'s':'')+' non payée'+(u>1?'s':'')}</div><div class="mu">${att(s)} séance(s) suivie(s)${s.sd?' (dont '+s.sd+' de départ)':''} · ${paid(s)} payée(s)</div></div>`}
+ if(!nw){const u=unp(s);h+=`<div class="card"><div class="big" style="color:var(--${u>0?'or':'ac'})">${u<0?'Avance de '+(-u)+' séance'+(u<-1?'s':''):u+' séance'+(u>1?'s':'')+' non payée'+(u>1?'s':'')}</div><div class="mu">${att(s)} séance(s) suivie(s)${s.sd?' (dont '+s.sd+' de départ)':''} · ${paid(s)} payée(s)</div>${u>0&&phoneOf(s)?`<button onclick="relance('${s.id}')" style="margin-top:8px">📲 Relancer le parent (WhatsApp)</button>`:''}</div>`}
  h+=`<div class="card" ${gs(s.g)}>${fld('f_n','Nom',s.n)}${fld('f_p','Prénom',s.p)}${fld('f_t','Téléphone',s.t,'tel')}${fld('f_tp','Téléphone du parent',s.tp,'tel')}
  <div class="row"><div><label class="mu">Niveau</label><select id="f_niv">${opts(NIV,s.niv)}</select></div><div><label class="mu">Section</label><select id="f_sec">${opts(SEC,s.sec)}</select></div></div>
  ${fld('f_ly','Lycée',s.ly)}${fld('f_sd','Séances de départ (séances faites avant l’application ; négatif si payé d’avance)',s.sd||0,'number')}<label class="mu">Groupe (modifiable à tout moment)</label><select id="f_g"><option value="">—</option>${gopts(s.g)}</select>
@@ -228,8 +228,28 @@ function onScan(t){
  const u=unp(s);bn('✓ '+esc(full(s))+(u>0?' · '+u+' séance'+(u>1?'s':'')+' non payée'+(u>1?'s':''):u<0?' · avance de '+(-u)+' séance'+(u<-1?'s':''):''),u>2);list();
 }
 /* ---------- Paiements ---------- */
+/* ---------- Impayés & relance ---------- */
+const DEV='DT',fmt=n=>(Math.round(n*100)/100).toLocaleString('fr-FR');
+const frd=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
+function phoneOf(s){const raw=(s.tp||'').trim()||(s.t||'').trim();if(!raw)return null;let d=raw.replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===8)d='216'+d;return d.length<9?null:{wa:d,n:raw,parent:!!(s.tp||'').trim()}}
+function relMsg(s){const u=unp(s),g=G(s.g),due=u*((g&&g.tarif)||0);return `Bonjour 👋, ici Smarters. ${(s.p||s.n||'').trim()} a ${u} séance${u>1?'s':''} non payée${u>1?'s':''}${due?' ('+fmt(due)+' '+DEV+')':''}. Merci de régulariser dès que possible. Bonne journée 🙏`}
+function impList(){
+ const lim=Date.now()-7*864e5;
+ return D.students.filter(s=>!ug||s.g===ug).map(s=>{const u=unp(s);return{s,u,due:u>0?u*((G(s.g)||{}).tarif||0):0}}).filter(x=>x.u>0).filter(x=>!uh||!x.s.rel||new Date(x.s.rel+'T12:00:00').getTime()<lim).sort((a,b)=>b.u-a.u||full(a.s).localeCompare(full(b.s)))}
+function relance(id){const s=S(id),p=s&&phoneOf(s);if(!p)return alert('Aucun numéro enregistré pour cet élève.');
+ s.rel=today();save();window.open('https://wa.me/'+p.wa+'?text='+encodeURIComponent(relMsg(s)),'_blank');if(tab==='p'&&!stu)vP();else if(stu)render()}
+function appel(id){const p=phoneOf(S(id));if(p)location.href='tel:+'+p.wa}
+function copyImp(){const t=impList().map(x=>`${full(x.s)} — ${x.u} séance${x.u>1?'s':''}${x.due?' — '+fmt(x.due)+' '+DEV:''}`).join('\n');try{navigator.clipboard.writeText(t);alert('Liste copiée')}catch(e){prompt('Copie la liste :',t)}}
+function vImp(){
+ const L=impList(),tot=L.reduce((a,x)=>a+x.u,0),due=L.reduce((a,x)=>a+x.due,0);
+ $('pbody').innerHTML=`<div class="row"><select onchange="ug=this.value;vImp()">${gopts(ug,1)}</select><label style="display:flex;gap:6px;align-items:center;flex:0 0 auto;font-size:14px"><input type="checkbox" style="width:auto"${uh?' checked':''} onchange="uh=this.checked;vImp()"> Masquer relancés (7 j)</label></div>
+ <div class="card"><b>${L.length} élève(s) en retard</b> · ${tot} séance(s)${due?` · <b>${fmt(due)} ${DEV}</b>`:''}<div class="mu">Pour voir les montants, saisis le tarif par séance dans l’onglet Groupes (✎).</div><button onclick="copyImp()">Copier la liste</button></div>`+
+ (L.map(x=>{const s=x.s,p=phoneOf(s);return `<div class="card" ${gs(s.g)}><div class="it" style="border:0;padding:0"><div onclick="stu='${s.id}';render()"><b>${esc(full(s))}</b><div class="mu">${esc(gn(s.g))} · ${p?(p.parent?'parent ':'élève ')+esc(p.n):'pas de numéro'}${s.rel?' · relancé le '+frd(s.rel):''}</div></div><div style="text-align:right"><span class="bd w">${x.u} non payée${x.u>1?'s':''}</span>${x.due?`<div><b>${fmt(x.due)} ${DEV}</b></div>`:''}</div></div><div class="row" style="margin-top:8px"><button${p?'':' disabled'} onclick="relance('${s.id}')">📲 WhatsApp</button><button${p?'':' disabled'} onclick="appel('${s.id}')">📞 Appeler</button></div></div>`}).join('')||'<p class="mu">Aucun impayé 🎉</p>')}
 function vP(){
- $('v').innerHTML=`<input id="pq" placeholder="🔍 Chercher par élève" value="${esc(pq)}" oninput="pq=this.value;listP()">
+ $('v').innerHTML=`<div class="row"><button class="${pvw?'':'p'}" onclick="pvw=0;vP()">Paiements</button><button class="${pvw?'p':''}" onclick="pvw=1;vP()">Impayés</button></div><div id="pbody"></div>`;
+ pvw?vImp():vPay()}
+function vPay(){
+ $('pbody').innerHTML=`<input id="pq" placeholder="🔍 Chercher par élève" value="${esc(pq)}" oninput="pq=this.value;listP()">
  <div class="row"><div><label class="mu">Du (date)</label><input id="pf" type="date" value="${pf}" onchange="pf=this.value;listP()"></div><div><label class="mu">Au (date)</label><input id="pt" type="date" value="${pt}" onchange="pt=this.value;listP()"></div></div>
  <div class="row"><button onclick="pq=pf=pt='';vP()">Effacer les filtres</button></div><div class="mu">Pour une seule date, mets la même date dans « Du » et « Au ».</div><div id="pl"></div>`;listP();
 }
@@ -241,9 +261,9 @@ function listP(){
 /* ---------- Export ---------- */
 const q=s=>"'"+String(s==null?'':s).replace(/'/g,"''")+"'";
 function genSQL(){
- let o='CREATE TABLE groupes(id TEXT PRIMARY KEY,nom TEXT,horaire TEXT,couleur TEXT);\nCREATE TABLE eleves(id TEXT PRIMARY KEY,nom TEXT,prenom TEXT,tel TEXT,tel_parent TEXT,niveau TEXT,section TEXT,lycee TEXT,groupe_id TEXT,matieres TEXT,seances_depart INTEGER);\nCREATE TABLE seances(id TEXT PRIMARY KEY,groupe_id TEXT,date TEXT,matiere TEXT,heure TEXT);\nCREATE TABLE presences(seance_id TEXT,eleve_id TEXT);\nCREATE TABLE paiements(id TEXT PRIMARY KEY,eleve_id TEXT,date TEXT,montant REAL,nb_seances INTEGER);\n';
- D.groups.forEach(g=>o+=`INSERT INTO groupes VALUES(${q(g.id)},${q(g.name)},${q(g.h)},${q(g.c)});\n`);
- D.students.forEach(s=>o+=`INSERT INTO eleves VALUES(${q(s.id)},${q(s.n)},${q(s.p)},${q(s.t)},${q(s.tp)},${q(s.niv)},${q(s.sec)},${q(s.ly)},${q(s.g)},${q(s.m.join(','))},${s.sd||0});\n`);
+ let o='CREATE TABLE groupes(id TEXT PRIMARY KEY,nom TEXT,horaire TEXT,couleur TEXT,tarif REAL);\nCREATE TABLE eleves(id TEXT PRIMARY KEY,nom TEXT,prenom TEXT,tel TEXT,tel_parent TEXT,niveau TEXT,section TEXT,lycee TEXT,groupe_id TEXT,matieres TEXT,seances_depart INTEGER,derniere_relance TEXT);\nCREATE TABLE seances(id TEXT PRIMARY KEY,groupe_id TEXT,date TEXT,matiere TEXT,heure TEXT);\nCREATE TABLE presences(seance_id TEXT,eleve_id TEXT);\nCREATE TABLE paiements(id TEXT PRIMARY KEY,eleve_id TEXT,date TEXT,montant REAL,nb_seances INTEGER);\n';
+ D.groups.forEach(g=>o+=`INSERT INTO groupes VALUES(${q(g.id)},${q(g.name)},${q(g.h)},${q(g.c)},${g.tarif||0});\n`);
+ D.students.forEach(s=>o+=`INSERT INTO eleves VALUES(${q(s.id)},${q(s.n)},${q(s.p)},${q(s.t)},${q(s.tp)},${q(s.niv)},${q(s.sec)},${q(s.ly)},${q(s.g)},${q(s.m.join(','))},${s.sd||0},${q(s.rel||'')});\n`);
  D.sessions.forEach(x=>{o+=`INSERT INTO seances VALUES(${q(x.id)},${q(x.g)},${q(x.d)},${q(x.m)},${q(x.h||'')});\n`;x.att.forEach(a=>o+=`INSERT INTO presences VALUES(${q(x.id)},${q(a)});\n`)});
  D.pays.forEach(p=>o+=`INSERT INTO paiements VALUES(${q(p.id)},${q(p.s)},${q(p.d)},${p.a},${p.n});\n`);return o}
 function genCSV(){return 'nom;prenom;tel;tel_parent;niveau;section;lycee;groupe;matieres;seances_depart;seances_suivies;seances_payees;non_payees\n'+D.students.map(s=>[s.n,s.p,s.t,s.tp,s.niv,s.sec,s.ly,gn(s.g),s.m.join('+'),s.sd||0,att(s),paid(s),unp(s)].join(';')).join('\n')}
@@ -437,8 +457,8 @@ function pv(s){const o=[];let i=0;while(i<s.length){const c=s[i];if(c==="'"){let
 function fromSQL(t){
  const R={groups:[],students:[],sessions:[],pays:[]};let n=0;
  t.split(/\r?\n/).forEach(l=>{const m=l.match(/^INSERT INTO (\w+) VALUES\((.*)\);\s*$/);if(!m)return;const v=pv(m[2]);n++;
-  if(m[1]==='groupes')R.groups.push({id:v[0],name:v[1],h:v[2],c:v[3]||''});
-  else if(m[1]==='eleves')R.students.push({id:v[0],n:v[1],p:v[2],t:v[3],tp:v[4],niv:v[5],sec:v[6],ly:v[7],g:v[8],m:v[9]?v[9].split(','):[],sd:v[10]||0});
+  if(m[1]==='groupes')R.groups.push({id:v[0],name:v[1],h:v[2],c:v[3]||'',tarif:+v[4]||0});
+  else if(m[1]==='eleves')R.students.push({id:v[0],n:v[1],p:v[2],t:v[3],tp:v[4],niv:v[5],sec:v[6],ly:v[7],g:v[8],m:v[9]?v[9].split(','):[],sd:v[10]||0,rel:v[11]||''});
   else if(m[1]==='seances')R.sessions.push({id:v[0],g:v[1],d:v[2],m:v[3],h:v[4]||'',att:[]});
   else if(m[1]==='presences'){const x=R.sessions.find(z=>z.id===v[0]);if(x)x.att.push(v[1])}
   else if(m[1]==='paiements')R.pays.push({id:v[0],s:v[1],d:v[2],a:v[3],n:v[4]})});
