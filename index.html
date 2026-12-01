@@ -69,7 +69,7 @@ nav button.on{color:var(--ac);font-weight:600;box-shadow:inset 0 2px var(--ac)}
 #shq .u{word-break:break-all;font-size:14px;color:#444;user-select:all}#shq button{min-width:220px}
 </style></head><body>
 <main><h1 id="t"></h1><div id="v"></div></main>
-<nav><button data-t="s">Séances</button><button data-t="e">Élèves</button><button data-t="g">Groupes</button><button data-t="p">Paiements</button><button data-t="x">Export</button></nav>
+<nav><button data-t="s">Séances</button><button data-t="e">Élèves</button><button data-t="g">Groupes</button><button data-t="p">Finances</button><button data-t="x">Export</button></nav>
 <div id="pv"><div class="pvt"><button class="p" onclick="window.print()">🖨 Imprimer</button><button onclick="closePv()">Fermer</button></div><div id="pvn" class="pvt" style="font-size:13px;color:#7a4b00"></div><div class="sheet" id="sheet"></div></div>
 <div id="shq"><b style="font-size:20px">📲 Application élève</b><div class="q" id="shqr"></div><div>Scanne ce QR code avec l’appareil photo de ton téléphone</div><div class="u" id="shu"></div><button class="p" onclick="shareLink()">📤 Partager le lien</button><button onclick="copyEleve()">Copier le lien</button><button onclick="waEleve()">💬 Envoyer par WhatsApp</button><button onclick="document.getElementById('shq').classList.remove('on')">Fermer</button></div>
 <div id="modal"><div class="box"><b id="mn"></b><div id="qr"></div><button onclick="document.getElementById('modal').style.display='none'">Fermer</button></div></div>
@@ -105,7 +105,7 @@ const FBK='AIzaSyAmoABiUlkb2dOk0ulYprfQHycnxWvNrGk',FBP='eleves-52e55';
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 let fb=null,atm=null,ptm=null,pto=null,ALR=new Set();
 const K='gestion_v2',SEC=['info','sciences','math','technique'],MAT=['informatique','programmation','sti'],NIV=['2ème','3ème','4ème'];
-let D={groups:[],students:[],sessions:[],pays:[]},tab='s',sid='',stu='',fg='',fq='',eg='',pq='',pf='',pt='',pvw=0,ug='',uh=0,scanner=null,draft=null;
+let D={groups:[],students:[],sessions:[],pays:[],deps:[]},tab='s',sid='',stu='',fg='',fq='',eg='',pq='',pf='',pt='',pvw=0,ug='',uh=0,scanner=null,draft=null;
 try{const s=localStorage.getItem(K);if(s)D=Object.assign(D,JSON.parse(s))}catch(e){}
 const $=i=>document.getElementById(i),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -126,7 +126,7 @@ const gopts=(v,all)=>(all?`<option value="">Tous les groupes</option>`:'')+D.gro
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{stop();tab=b.dataset.t;sid='';stu='';render()});
 function render(){
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab&&!stu));
- $('t').textContent=stu?'Fiche élève':sid?'Séance':{s:'Séances',e:'Élèves',g:'Groupes',p:'Paiements',x:'Export et sauvegarde'}[tab];
+ $('t').textContent=stu?'Fiche élève':sid?'Séance':{s:'Séances',e:'Élèves',g:'Groupes',p:'Finances',x:'Export et sauvegarde'}[tab];
  if(stu)return vSheet();
  ({s:sid?vSess:vS,e:vE,g:vG,p:vP,x:vX})[tab]();
 }
@@ -254,8 +254,45 @@ function vImp(){
  <div class="card"><b>${L.length} élève(s) en retard</b> · ${tot} séance(s)${due?` · <b>${fmt(due)} ${DEV}</b>`:''}<div class="mu">Pour voir les montants, saisis le tarif par séance dans l’onglet Groupes (✎).</div><button onclick="copyImp()">Copier la liste</button></div>`+
  (L.map(x=>{const s=x.s,p=phoneOf(s);return `<div class="card" ${gs(s.g)}><div class="it" style="border:0;padding:0"><div onclick="stu='${s.id}';render()"><b>${esc(full(s))}</b><div class="mu">${esc(gn(s.g))} · ${p?(p.parent?'parent ':'élève ')+esc(p.n):'pas de numéro'}${s.rel?' · relancé le '+frd(s.rel):''}</div></div><div style="text-align:right"><span class="bd w">${x.u} non payée${x.u>1?'s':''}</span>${x.due?`<div><b>${fmt(x.due)} ${DEV}</b></div>`:''}</div></div><div class="row" style="margin-top:8px"><button${p?'':' disabled'} onclick="relance('${s.id}')">📲 WhatsApp</button><button${p?'':' disabled'} onclick="appel('${s.id}')">📞 Appeler</button></div></div>`}).join('')||'<p class="mu">Aucun impayé 🎉</p>')}
 function vP(){
- $('v').innerHTML=`<div class="row"><button class="${pvw?'':'p'}" onclick="pvw=0;vP()">Paiements</button><button class="${pvw?'p':''}" onclick="pvw=1;vP()">Impayés</button></div><div id="pbody"></div>`;
- pvw?vImp():vPay()}
+ const B=(i,l)=>`<button class="${pvw===i?'p':''}" style="padding:10px 4px;font-size:14px" onclick="pvw=${i};vP()">${l}</button>`;
+ $('v').innerHTML=`<div class="row" style="flex-wrap:nowrap">${B(0,'Paiements')}${B(1,'Impayés')}${B(2,'Dépenses')}${B(3,'Bilan')}</div><div id="pbody"></div>`;
+ [vPay,vImp,vDep,vBil][pvw]()}
+/* ---------- Dépenses & bilan ---------- */
+const CATS=['Loyer','Électricité / eau','Internet / téléphone','Matériel / fournitures','Impression','Transport','Publicité','Salaires / assistants','Autre'];
+const MN=['Janv','Févr','Mars','Avr','Mai','Juin','Juil','Août','Sept','Oct','Nov','Déc'];
+const curM=()=>today().slice(0,7),curY=()=>today().slice(0,4),frdy=d=>d.split('-').reverse().join('/');
+let dm=curM(),bmode='m',bmo=curM(),bya=curY(),ded='';
+function addMonths(d,k){const [y,m,j]=d.split('-').map(Number),t=new Date(y,m-1+k,1),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(Math.min(j,last)).padStart(2,'0')}
+const msgDep=m=>{const z=$('dm2');if(z)z.innerHTML=`<div class="banner e">${esc(m)}</div>`};
+function saveDep(){
+ const d=$('dd').value,a=parseFloat($('da').value),c=$('dc').value,n=($('dn').value||'').trim();
+ if(!d||!(a>0))return msgDep('Saisis une date et un montant supérieur à 0.');
+ if(ded){const x=D.deps.find(y=>y.id===ded);if(x)Object.assign(x,{d,a,c,n});ded=''}
+ else{const r=Math.max(1,Math.min(24,parseInt(($('dr')||{}).value)||1));for(let i=0;i<r;i++)D.deps.push({id:uid()+i,d:addMonths(d,i),a,c,n})}
+ save();vDep()}
+function delDep(id){if(confirm('Supprimer cette dépense ?')){D.deps=D.deps.filter(x=>x.id!==id);if(ded===id)ded='';save();vDep()}}
+function genDep(){return 'date;categorie;note;montant\n'+D.deps.slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>[x.d,x.c,x.n,x.a].join(';')).join('\n')}
+function vDep(){
+ const e=ded?D.deps.find(x=>x.id===ded):null,L=D.deps.filter(x=>!dm||x.d.startsWith(dm)).sort((a,b)=>b.d.localeCompare(a.d)||b.id.localeCompare(a.id)),tot=L.reduce((a,x)=>a+x.a,0);
+ $('pbody').innerHTML=`<div class="card"><b>${e?'✏️ Modifier la dépense':'➕ Nouvelle dépense'}</b><div class="row"><input id="dd" type="date" value="${e?e.d:today()}"><input id="da" type="number" inputmode="decimal" step="0.001" placeholder="Montant (${DEV})" value="${e?e.a:''}"></div><select id="dc">${CATS.map(c=>`<option${e&&e.c===c?' selected':''}>${c}</option>`).join('')}</select><input id="dn" placeholder="Note (facultatif)" value="${esc(e?e.n:'')}">${e?'':'<label class="mu">Répéter sur plusieurs mois (ex. loyer) :</label><input id="dr" type="number" inputmode="numeric" min="1" max="24" value="1">'}<div class="row"><button class="p" onclick="saveDep()">${e?'Enregistrer':'Ajouter'}</button>${e?'<button onclick="ded=\'\';vDep()">Annuler</button>':''}</div><div id="dm2"></div></div>
+ <div class="row"><input type="month" value="${dm}" onchange="dm=this.value;vDep()"><button onclick="dm='';vDep()">Tout</button></div>
+ <div class="card"><b>${L.length} dépense(s)</b> · total <b>${fmt(tot)} ${DEV}</b></div>`+
+ (L.map(x=>`<div class="card it" onclick="ded='${x.id}';vDep();window.scrollTo(0,0)"><div><b>${esc(x.c)}</b>${x.n?' · '+esc(x.n):''}<div class="mu">${frdy(x.d)}</div></div><span class="row" style="flex:0 0 auto"><b>${fmt(x.a)}</b><button class="d" onclick="event.stopPropagation();delDep('${x.id}')">✕</button></span></div>`).join('')||'<p class="mu">Aucune dépense sur cette période.</p>')}
+function vBil(){
+ const isM=bmode==='m',key=isM?bmo:bya,pay=D.pays.filter(p=>p.d.startsWith(key)),dep=D.deps.filter(x=>x.d.startsWith(key));
+ const sum=a=>a.reduce((t,x)=>t+x.a,0),rev=sum(pay),exp=sum(dep),net=rev-exp,col=n=>n>=0?'ac':'rd',sg=n=>(n<0?'−':'')+fmt(Math.abs(n));
+ const yrs=[...new Set([curY(),...D.pays.map(p=>p.d.slice(0,4)),...D.deps.map(x=>x.d.slice(0,4))])].sort().reverse();
+ let h=`<div class="row" style="flex-wrap:nowrap"><button class="${isM?'p':''}" onclick="bmode='m';vBil()">Mensuel</button><button class="${isM?'':'p'}" onclick="bmode='a';vBil()">Annuel</button></div>${isM?`<input type="month" value="${bmo}" onchange="bmo=this.value||curM();vBil()">`:`<select onchange="bya=this.value;vBil()">${yrs.map(y=>`<option${y===bya?' selected':''}>${y}</option>`).join('')}</select>`}
+ <div class="card"><div class="mu">Gain net ${isM?'du mois':'de l’année'}</div><div class="big" style="color:var(--${col(net)})">${net>=0?'+':''}${sg(net)} ${DEV}</div><div class="row" style="margin-top:8px"><div><div class="mu">Encaissé</div><b>${fmt(rev)}</b></div><div><div class="mu">Dépenses</div><b>${fmt(exp)}</b></div><div><div class="mu">Marge</div><b>${rev?Math.round(net/rev*100)+' %':'—'}</b></div></div></div>`;
+ if(!isM){
+  const cm=bya===curY()?+today().slice(5,7):12,rows=[];let mx=1;
+  for(let i=0;i<12;i++){const k=bya+'-'+String(i+1).padStart(2,'0'),r=sum(D.pays.filter(p=>p.d.startsWith(k))),e=sum(D.deps.filter(x=>x.d.startsWith(k)));rows.push({i,r,e,n:r-e});mx=Math.max(mx,Math.abs(r-e))}
+  h+=`<div class="card"><b>Mois par mois</b><div class="mu">Encaissé − dépenses</div>${rows.map(x=>`<div class="it" style="align-items:center"><span style="min-width:46px">${MN[x.i]}</span><div style="flex:1"><div class="mu">${fmt(x.r)} − ${fmt(x.e)}</div><div style="height:6px;border-radius:3px;background:var(--${col(x.n)});width:${Math.round(Math.abs(x.n)/mx*100)}%;min-width:${x.n?3:0}px"></div></div><b style="color:var(--${col(x.n)})">${sg(x.n)}</b></div>`).join('')}<div class="mu" style="margin-top:8px">Moyenne mensuelle (${cm} mois) : <b>${sg(net/cm)} ${DEV}</b></div></div>`}
+ const cat={};dep.forEach(x=>{cat[x.c]=(cat[x.c]||0)+x.a});
+ h+=`<div class="card"><b>Dépenses par catégorie</b>${Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="it"><span>${esc(c)}</span><span><b>${fmt(v)}</b> <span class="mu">${Math.round(v/exp*100)} %</span></span></div>`).join('')||'<div class="mu">Aucune dépense.</div>'}</div>`;
+ const grp={};pay.forEach(p=>{const st=S(p.s),g=st?gn(st.g):'—';grp[g]=(grp[g]||0)+p.a});
+ h+=`<div class="card"><b>Encaissements par groupe</b>${Object.entries(grp).sort((a,b)=>b[1]-a[1]).map(([g,v])=>`<div class="it"><span>${esc(g)}</span><b>${fmt(v)}</b></div>`).join('')||'<div class="mu">Aucun paiement.</div>'}</div><div class="mu">Les encaissements sont comptés à la date de chaque paiement. Les dépenses ne sont jamais publiées pour les élèves.</div>`;
+ $('pbody').innerHTML=h}
 function vPay(){
  $('pbody').innerHTML=`<input id="pq" placeholder="🔍 Chercher par élève" value="${esc(pq)}" oninput="pq=this.value;listP()">
  <div class="row"><div><label class="mu">Du (date)</label><input id="pf" type="date" value="${pf}" onchange="pf=this.value;listP()"></div><div><label class="mu">Au (date)</label><input id="pt" type="date" value="${pt}" onchange="pt=this.value;listP()"></div></div>
@@ -269,11 +306,11 @@ function listP(){
 /* ---------- Export ---------- */
 const q=s=>"'"+String(s==null?'':s).replace(/'/g,"''")+"'";
 function genSQL(){
- let o='CREATE TABLE groupes(id TEXT PRIMARY KEY,nom TEXT,horaire TEXT,couleur TEXT,tarif REAL);\nCREATE TABLE eleves(id TEXT PRIMARY KEY,nom TEXT,prenom TEXT,tel TEXT,tel_parent TEXT,niveau TEXT,section TEXT,lycee TEXT,groupe_id TEXT,matieres TEXT,seances_depart INTEGER,derniere_relance TEXT);\nCREATE TABLE seances(id TEXT PRIMARY KEY,groupe_id TEXT,date TEXT,matiere TEXT,heure TEXT);\nCREATE TABLE presences(seance_id TEXT,eleve_id TEXT);\nCREATE TABLE paiements(id TEXT PRIMARY KEY,eleve_id TEXT,date TEXT,montant REAL,nb_seances INTEGER);\n';
+ let o='CREATE TABLE groupes(id TEXT PRIMARY KEY,nom TEXT,horaire TEXT,couleur TEXT,tarif REAL);\nCREATE TABLE eleves(id TEXT PRIMARY KEY,nom TEXT,prenom TEXT,tel TEXT,tel_parent TEXT,niveau TEXT,section TEXT,lycee TEXT,groupe_id TEXT,matieres TEXT,seances_depart INTEGER,derniere_relance TEXT);\nCREATE TABLE seances(id TEXT PRIMARY KEY,groupe_id TEXT,date TEXT,matiere TEXT,heure TEXT);\nCREATE TABLE presences(seance_id TEXT,eleve_id TEXT);\nCREATE TABLE paiements(id TEXT PRIMARY KEY,eleve_id TEXT,date TEXT,montant REAL,nb_seances INTEGER);\nCREATE TABLE depenses(id TEXT PRIMARY KEY,date TEXT,montant REAL,categorie TEXT,note TEXT);\n';
  D.groups.forEach(g=>o+=`INSERT INTO groupes VALUES(${q(g.id)},${q(g.name)},${q(g.h)},${q(g.c)},${g.tarif||0});\n`);
  D.students.forEach(s=>o+=`INSERT INTO eleves VALUES(${q(s.id)},${q(s.n)},${q(s.p)},${q(s.t)},${q(s.tp)},${q(s.niv)},${q(s.sec)},${q(s.ly)},${q(s.g)},${q(s.m.join(','))},${s.sd||0},${q(s.rel||'')});\n`);
  D.sessions.forEach(x=>{o+=`INSERT INTO seances VALUES(${q(x.id)},${q(x.g)},${q(x.d)},${q(x.m)},${q(x.h||'')});\n`;x.att.forEach(a=>o+=`INSERT INTO presences VALUES(${q(x.id)},${q(a)});\n`)});
- D.pays.forEach(p=>o+=`INSERT INTO paiements VALUES(${q(p.id)},${q(p.s)},${q(p.d)},${p.a},${p.n});\n`);return o}
+ D.pays.forEach(p=>o+=`INSERT INTO paiements VALUES(${q(p.id)},${q(p.s)},${q(p.d)},${p.a},${p.n});\n`);D.deps.forEach(x=>o+=`INSERT INTO depenses VALUES(${q(x.id)},${q(x.d)},${x.a},${q(x.c)},${q(x.n||'')});\n`);return o}
 function genCSV(){return 'nom;prenom;tel;tel_parent;niveau;section;lycee;groupe;matieres;seances_depart;seances_suivies;seances_payees;non_payees\n'+D.students.map(s=>[s.n,s.p,s.t,s.tp,s.niv,s.sec,s.ly,gn(s.g),s.m.join('+'),s.sd||0,att(s),paid(s),unp(s)].join(';')).join('\n')}
 function genPay(){return 'date;eleve;montant;nb_seances\n'+D.pays.map(p=>{const s=S(p.s);return [p.d,s?full(s):'?',p.a,p.n].join(';')}).join('\n')}
 function out(t,name,mime){$('o').value=t;$('o').dataset.n=name;$('o').dataset.m=mime}
@@ -318,7 +355,7 @@ async function fbList(){
 async function fbRestore(id){
  if(!confirm('Restaurer cette sauvegarde ? Les données actuelles seront remplacées.'))return;
  try{const t=await fbTok(),d=await fbReq('GET',col()+'/'+id,t),j=fromSQL(await unpack(d.fields.contenu.stringValue));
- ls(K+'_fbl',String(Date.now()));D=Object.assign({groups:[],students:[],sessions:[],pays:[]},j);save();alert('Sauvegarde restaurée');tab='s';sid='';stu='';render()}catch(x){fbMsg(x.message,1)}}
+ ls(K+'_fbl',String(Date.now()));D=Object.assign({groups:[],students:[],sessions:[],pays:[],deps:[]},j);save();alert('Sauvegarde restaurée');tab='s';sid='';stu='';render()}catch(x){fbMsg(x.message,1)}}
 async function fbDel(id){if(!confirm('Supprimer ce point de restauration ?'))return;try{await fbReq('DELETE',col()+'/'+id,await fbTok());fbList()}catch(x){fbMsg(x.message,1)}}
 function autoBk(){
  if(!fbOn()||ls(K+'_auto')==='0')return;clearTimeout(atm);
@@ -449,7 +486,7 @@ async function pollMod(){
  if(ch){save();if(tab==='e'&&!stu&&$('el'))listE()}}catch(e){}}
 /*PUB-END*/
 function vX(){
- $('v').innerHTML=fbCard()+fbPubCard()+`<div class="card"><p><button class="p" onclick="out(genSQL(),'gestion.sql','text/plain');dl()">💾 Sauvegarder maintenant (fichier SQL)</button></p><div class="mu">${lastBk()?'Dernière sauvegarde : '+new Date(lastBk()).toLocaleString('fr-FR'):'Aucune sauvegarde pour le moment.'}</div><div class="row"><button onclick="out(genSQL(),'gestion.sql','text/plain')">SQL</button><button onclick="out(genCSV(),'eleves.csv','text/csv')">CSV élèves</button><button onclick="out(genPay(),'paiements.csv','text/csv')">CSV paiements</button><button onclick="out(JSON.stringify(D),'sauvegarde.json','application/json')">JSON</button></div>
+ $('v').innerHTML=fbCard()+fbPubCard()+`<div class="card"><p><button class="p" onclick="out(genSQL(),'gestion.sql','text/plain');dl()">💾 Sauvegarder maintenant (fichier SQL)</button></p><div class="mu">${lastBk()?'Dernière sauvegarde : '+new Date(lastBk()).toLocaleString('fr-FR'):'Aucune sauvegarde pour le moment.'}</div><div class="row"><button onclick="out(genSQL(),'gestion.sql','text/plain')">SQL</button><button onclick="out(genCSV(),'eleves.csv','text/csv')">CSV élèves</button><button onclick="out(genPay(),'paiements.csv','text/csv')">CSV paiements</button><button onclick="out(genDep(),'depenses.csv','text/csv')">CSV dépenses</button><button onclick="out(JSON.stringify(D),'sauvegarde.json','application/json')">JSON</button></div>
  <textarea id="o" placeholder="Choisis un format : le contenu apparaît ici."></textarea>
  <div class="row"><button onclick="cp()">Copier</button><button onclick="dl()">Télécharger / partager</button></div><div id="xm" class="mu"></div></div>
  <div class="card"><b>Restaurer une sauvegarde (fichier SQL ou JSON)</b><input type="file" id="fi" accept=".sql,.json,.txt" onchange="rf(this)"><textarea id="im" placeholder="Ou colle ici le contenu du fichier"></textarea><button onclick="imp()">Restaurer</button></div>`;if(ls(K+'_fb'))fbList()}
@@ -463,15 +500,16 @@ async function dl(){
 function rf(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('im').value=r.result};r.readAsText(f)}
 function pv(s){const o=[];let i=0;while(i<s.length){const c=s[i];if(c==="'"){let v='';i++;while(i<s.length){if(s[i]==="'"){if(s[i+1]==="'"){v+="'";i+=2;continue}i++;break}v+=s[i++]}o.push(v)}else if(c===','||c===' '){i++}else{let j=i;while(j<s.length&&s[j]!==',')j++;o.push(parseFloat(s.slice(i,j)));i=j}}return o}
 function fromSQL(t){
- const R={groups:[],students:[],sessions:[],pays:[]};let n=0;
+ const R={groups:[],students:[],sessions:[],pays:[],deps:[]};let n=0;
  t.split(/\r?\n/).forEach(l=>{const m=l.match(/^INSERT INTO (\w+) VALUES\((.*)\);\s*$/);if(!m)return;const v=pv(m[2]);n++;
   if(m[1]==='groupes')R.groups.push({id:v[0],name:v[1],h:v[2],c:v[3]||'',tarif:+v[4]||0});
   else if(m[1]==='eleves')R.students.push({id:v[0],n:v[1],p:v[2],t:v[3],tp:v[4],niv:v[5],sec:v[6],ly:v[7],g:v[8],m:v[9]?v[9].split(','):[],sd:v[10]||0,rel:v[11]||''});
   else if(m[1]==='seances')R.sessions.push({id:v[0],g:v[1],d:v[2],m:v[3],h:v[4]||'',att:[]});
   else if(m[1]==='presences'){const x=R.sessions.find(z=>z.id===v[0]);if(x)x.att.push(v[1])}
-  else if(m[1]==='paiements')R.pays.push({id:v[0],s:v[1],d:v[2],a:v[3],n:v[4]})});
+  else if(m[1]==='paiements')R.pays.push({id:v[0],s:v[1],d:v[2],a:v[3],n:v[4]})
+  else if(m[1]==='depenses')R.deps.push({id:v[0],d:v[1],a:+v[2],c:v[3],n:v[4]||''})});
  if(!n)throw 0;return R}
-function imp(){try{const t=$('im').value.trim();const j=t[0]==='{'?JSON.parse(t):fromSQL(t);if(!j.groups||!j.students)throw 0;if(!confirm('Remplacer toutes les données actuelles ?'))return;D=Object.assign({groups:[],students:[],sessions:[],pays:[]},j);save();alert('Données restaurées');tab='s';render()}catch(e){alert('Fichier non reconnu (SQL ou JSON de cette application)')}}
+function imp(){try{const t=$('im').value.trim();const j=t[0]==='{'?JSON.parse(t):fromSQL(t);if(!j.groups||!j.students)throw 0;if(!confirm('Remplacer toutes les données actuelles ?'))return;D=Object.assign({groups:[],students:[],sessions:[],pays:[],deps:[]},j);save();alert('Données restaurées');tab='s';render()}catch(e){alert('Fichier non reconnu (SQL ou JSON de cette application)')}}
 setInterval(()=>{pollAlr();pollMod()},60000);setTimeout(()=>{pollAlr();pollMod()},4000);
 render();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}
