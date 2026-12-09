@@ -106,7 +106,7 @@ const FBK='AIzaSyAmoABiUlkb2dOk0ulYprfQHycnxWvNrGk',FBP='eleves-52e55';
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 let fb=null,atm=null,ptm=null,pto=null,ALR=new Set();
 const K='gestion_v2',SEC=['info','sciences','math','technique'],MAT=['informatique','programmation','sti'],NIV=['2ème','3ème','4ème'];
-let D={groups:[],students:[],sessions:[],pays:[],deps:[]},tab='s',sid='',stu='',fg='',fq='',eg='',pq='',pf='',pt='',pvw=0,ug='',uh=0,scanner=null,draft=null;
+let D={groups:[],students:[],sessions:[],pays:[],deps:[]},tab='s',sid='',stu='',fg='',fq='',eg='',pq='',pf='',pt='',pvw=0,ug='',uh=0,scanner=null,draft=null,wk=0;
 try{const s=localStorage.getItem(K);if(s)D=Object.assign(D,JSON.parse(s))}catch(e){}
 const $=i=>document.getElementById(i),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -124,7 +124,7 @@ const att=s=>D.sessions.filter(x=>x.att.includes(s.id)).length+(+s.sd||0),paid=s
 const lab=u=>u<0?'avance de '+(-u):u+' non payée'+(u>1?'s':'');
 const opts=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('');
 const gopts=(v,all)=>(all?`<option value="">Tous les groupes</option>`:'')+D.groups.map(g=>`<option value="${g.id}"${g.id===v?' selected':''}>${esc(g.name)}</option>`).join('');
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{stop();tab=b.dataset.t;sid='';stu='';render()});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{stop();tab=b.dataset.t;sid='';stu='';if(tab==='s')wk=0;render()});
 function render(){
  try{updUp()}catch(e){}
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab&&!stu));
@@ -205,13 +205,25 @@ function editEleveUrl(){
  if($('shq').classList.contains('on'))showEleveQR();else if(tab==='x')vX();alert('Adresse enregistrée :\n'+v)}
 function showQ(id){const s=S(id);$('mn').textContent=full(s);mkQ($('qr'),s.id,220);$('modal').style.display='flex'}
 /* ---------- Séances ---------- */
+const isoOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const wkM=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+(o||0)*7);return d};
+const wkSun=a=>new Date(a.getFullYear(),a.getMonth(),a.getDate()+6);
+function wkl(o){const a=wkM(o),b=wkSun(a),m1=MOIS[a.getMonth()],m2=MOIS[b.getMonth()];if(a.getFullYear()!==b.getFullYear())return a.getDate()+' '+m1+' '+a.getFullYear()+' au '+b.getDate()+' '+m2+' '+b.getFullYear();if(a.getMonth()!==b.getMonth())return a.getDate()+' '+m1+' au '+b.getDate()+' '+m2+' '+b.getFullYear();return a.getDate()+' au '+b.getDate()+' '+m2+' '+b.getFullYear()}
+function wkGo(n){wk=n?wk+n:0;sid='';tab='s';render()}
+function wkForDate(d){const s=isoOf(wkM(0)),t=Date.parse(s+'T12:00:00'),u=Date.parse(d+'T12:00:00');if(isNaN(u))return wk;return Math.floor(Math.round((u-t)/864e5)/7)}
+function wkNav(n){
+ return `<div class="card"><div class="row"><button onclick="wkGo(-1)" aria-label="Semaine précédente">◀</button><div style="text-align:center"><b>Semaine du ${wkl(wk)}</b><div class="mu">${n?n+' séance'+(n>1?'s':''):'Aucune séance'}${wk?'':' · semaine en cours'}</div></div><button onclick="wkGo(1)" aria-label="Semaine suivante">▶</button></div>${wk?`<button onclick="wkGo(0)" style="width:100%;margin-top:6px">↩ Revenir à cette semaine</button>`:''}</div>`;
+}
 function vS(){
  if(!D.groups.length){$('v').innerHTML='<p class="mu">Crée d’abord un groupe.</p>';return}
- $('v').innerHTML=bkWarn()+upBlock()+`<div class="card"><select id="sg">${gopts('')}</select><div class="row"><input id="sd" type="date" value="${today()}"><input id="sh" type="time" value="${nowHM()}"><select id="sm">${opts(MAT)}</select></div><select id="sr"><option value="0">Pas de rappel</option><option value="15">Rappel 15 min avant</option><option value="60" selected>Rappel 1 h avant</option><option value="180">Rappel 3 h avant</option><option value="1440">Rappel 1 jour avant</option></select><button class="p" onclick="newSess()">Nouvelle séance</button></div>`+
- D.sessions.slice().sort((a,b)=>sk(b).localeCompare(sk(a))||b.id.localeCompare(a.id)).map(x=>`<div class="card it" ${gs(x.g)} onclick="sid='${x.id}';render()"><div><b>${dh(x)} · ${esc(x.m)}</b><div class="mu">${esc(gn(x.g))}</div></div><span class="bd">${x.att.length} présent${x.att.length>1?'s':''}</span></div>`).join('');
+ $('v').innerHTML=bkWarn()+upBlock()+`<div class="card"><select id="sg">${gopts('')}</select><div class="row"><input id="sd" type="date" value="${today()}"><input id="sh" type="time" value="${nowHM()}"><select id="sm">${opts(MAT)}</select></div><select id="sr"><option value="0">Pas de rappel</option><option value="15">Rappel 15 min avant</option><option value="60" selected>Rappel 1 h avant</option><option value="180">Rappel 3 h avant</option><option value="1440">Rappel 1 jour avant</option></select><button class="p" onclick="newSess()">Nouvelle séance</button></div>`;
+ const W0=wkM(wk),WF=isoOf(W0),WL=isoOf(wkSun(W0)),TDY=isoOf(new Date());
+ const LS=D.sessions.filter(x=>x.d>=WF&&x.d<=WL).sort((a,b)=>sk(a).localeCompare(sk(b))||a.id.localeCompare(b.id));
+ $('v').innerHTML+=wkNav(LS.length)+(LS.map(x=>`<div class="card it" ${gs(x.g)} onclick="sid='${x.id}';render()"><div><b>${dh(x)} · ${esc(x.m)}</b><div class="mu">${esc(gn(x.g))}${x.d===TDY?' · aujourd’hui':''}</div></div><span class="bd">${x.att.length} présent${x.att.length>1?'s':''}</span></div>`).join('')||'<p class="mu">Aucune séance cette semaine.</p>');
 }
 function bkWarn(){const l=lastBk(),d=l?Math.floor((Date.now()-l)/864e5):-1;if(!D.students.length||(l&&d<7))return'';return `<div class="banner e" onclick="tab='x';render()">⚠ ${l?'Dernière sauvegarde il y a '+d+' jours':'Aucune sauvegarde'} — touche pour sauvegarder</div>`}
-function newSess(){const x={id:uid(),g:$('sg').value,d:$('sd').value||today(),h:$('sh').value||nowHM(),m:$('sm').value,rm:+($('sr').value||0),att:[]};D.sessions.push(x);save();sid=x.id;render();
+function newSess(){const x={id:uid(),g:$('sg').value,d:$('sd').value||today(),h:$('sh').value||nowHM(),m:$('sm').value,rm:+($('sr').value||0),att:[]};D.sessions.push(x);save();wk=wkForDate(x.d);sid=x.id;render();
  if(startMs(x)>Date.now()+6e4&&x.rm&&confirm('Séance planifiée. L’ajouter à ton agenda pour être rappelé(e) même quand l’application est fermée ?'))calAdd(x.id);
  if(fbOn()&&ls(K+'_pub')==='1'&&ls(K+'_open')!=='0')fbOpenSess(x).then(()=>{if(sid===x.id&&!scanner)vSess()}).catch(()=>{})}
 function vSess(){
